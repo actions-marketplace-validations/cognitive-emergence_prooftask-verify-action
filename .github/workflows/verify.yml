@@ -1,0 +1,60 @@
+name: Acceptance checks
+on:
+  push:
+    branches: [main]
+  pull_request:
+  release:
+    types: [published]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - name: Check out the published sign-off example
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          repository: cognitive-emergence/prooftask-integrations
+          ref: e9687a2676aa5335d0ac3363335442b7a3fb3048
+          path: fixture-source
+          sparse-checkout: n8n/examples/client-signoff
+          persist-credentials: false
+      - run: node test/prepare.mjs fixture-source/n8n/examples/client-signoff && node --test test/action.test.mjs
+      - name: Verify the buyer's accepted revision
+        id: accepted
+        uses: ./
+        with:
+          record: test/fixtures/result-record.json
+          artifact: test/fixtures/workflow-v2.json
+          trust-policy: test/fixtures/demo-trust.json
+      - name: Reject an invalid issuer signature
+        id: signature
+        continue-on-error: true
+        uses: ./
+        with:
+          record: test/fixtures/invalid-signature.json
+          artifact: test/fixtures/workflow-v2.json
+          trust-policy: test/fixtures/demo-trust.json
+      - name: Reject the earlier delivery in the same signed history
+        id: version
+        continue-on-error: true
+        uses: ./
+        with:
+          record: test/fixtures/result-record.json
+          artifact: test/fixtures/workflow-v1.json
+          trust-policy: test/fixtures/demo-trust.json
+      - name: Assert both negative steps failed and revision 2 passed
+        env:
+          SIGNATURE: ${{ steps.signature.outcome }}
+          VERSION: ${{ steps.version.outcome }}
+          ACCEPTED: ${{ steps.accepted.outputs.delivery-version }}
+        run: test "$SIGNATURE" = failure && test "$VERSION" = failure && test "$ACCEPTED" = 2

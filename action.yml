@@ -1,0 +1,27 @@
+name: Verify ProofTask Acceptance Record
+description: Check a signed ProofTask acceptance record and fail if the release file differs from the delivery the buyer accepted.
+author: ProofTask
+branding:
+  icon: check-circle
+  color: blue
+inputs:
+  record:
+    description: Workspace-relative path to the exported Result Record JSON.
+    required: true
+  artifact:
+    description: Workspace-relative path to the exact delivery file being checked.
+    required: true
+  trust-policy:
+    description: Optional workspace-relative path to an independently trusted issuer policy or ProofTask trust bundle.
+    required: false
+  recorded-name:
+    description: Optionally require this exact file name in the accepted delivery.
+    required: false
+outputs:
+  artifact-sha256:
+    description: SHA-256 of the verified delivery file.
+  delivery-version:
+    description: Signed version number of the accepted delivery.
+runs:
+  using: node24
+  main: src/action.mjs
